@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UFU Santa Mônica 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&family=Fraunces:opsz,wght@9..144,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: maquete de geografia, sóbria e precisa
+   IDEA: bloco-diagrama de campo, como as maquetes de relevo do laboratório
+   PICTURE: o próprio modelo 3D ocupando a tela inteira
+   COLOUR and TYPE: céu claro, laranja SBGFA #c8571e, terra; Fraunces + Hanken Grotesk
+   LAYOUT: tela cheia, título no canto, controles discretos embaixo */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#14181c);--ink:light-dark(#1d1f21,#eef0f1);--card:light-dark(rgba(255,255,255,.88),rgba(24,28,32,.86));--acc:#c8571e;--muted:light-dark(#5a5f63,#a9b0b5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 0%,light-dark(#fdfdfc,#2a3036) 0%,var(--bg) 70%)}
+#stage canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+.head{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none;z-index:3}
+.ttl{background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px;padding:10px 14px;max-width:min(520px,78vw);box-shadow:0 4px 18px rgba(0,0,0,.12)}
+.ttl h1{margin:0;font:700 clamp(20px,4.2vw,30px)/1.08 Fraunces,Georgia,serif;color:var(--acc);text-wrap:balance}
+.ttl p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.north{background:var(--card);border-radius:50%;width:46px;height:46px;display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.12);flex:none}
+.north svg{width:30px;height:30px;transition:transform .05s linear}
+</style>
+<div id="stage"></div>
+<div class="head">
+  <div class="ttl"><h1>UFU · Campus Santa Mônica</h1><p>Sede do XXII Simpósio Brasileiro de Geografia Física Aplicada · Uberlândia (MG) · 2028</p></div>
+  <div class="north" aria-label="Norte"><svg id="nsvg" viewBox="-15 -15 30 30"><path d="M0-12 6 6 0 2-6 6Z" fill="#c8571e"/><text x="0" y="13.5" font-size="7" text-anchor="middle" fill="currentColor" font-weight="700">N</text></svg></div>
+</div>
+
+<style>
+#labels{position:fixed;inset:0;pointer-events:none;z-index:2}
+.lab{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;white-space:nowrap}
+.lab b{background:var(--card);border:2px solid var(--acc);border-radius:9px;padding:3px 9px;font-size:13px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.lab small{display:block;font-weight:400;color:var(--muted);font-size:11px;text-align:center}
+.lab i{width:2px;height:26px;background:var(--acc)}
+.lab.dk b{border-color:#3a3d40}.lab.dk i{background:#3a3d40}
+</style>
+<div id="labels"></div>
+
+<style>
+.bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;z-index:3;width:min(94vw,640px)}
+.bar button{font:600 14px "Hanken Grotesk",sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.14);cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--acc);color:#fff}
+.bar button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hint{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 58px);transform:translateX(-50%);font-size:13px;color:var(--muted);background:var(--card);padding:4px 12px;border-radius:12px;z-index:3;transition:opacity .6s}
+.cred{position:fixed;right:10px;bottom:2px;font-size:10.5px;color:var(--muted);z-index:1;text-align:right;max-width:60vw}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:var(--bg);font-weight:600}
+@media(max-width:600px){.cred{display:none}.bar{gap:6px}.bar button{padding:0 11px;font-size:13px}.hint{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 56px);font-size:12px;width:max-content;max-width:92vw;text-align:center}}
+</style>
+<div class="hint" id="hint">Arraste para girar · pinça ou roda para zoom · dois dedos para mover</div>
+<div class="bar">
+  <button id="bReset">Início</button>
+  <button id="bTop">De cima</button>
+  <button id="bLab" aria-pressed="true">Rótulos</button>
+  <button id="bSpin" aria-pressed="false">Girar</button>
+</div>
+<div class="cred">Imagem CBERS-4A WPM 2 m (INPE, 22/04/2026) · Prédios: Overture Maps / OpenStreetMap, alturas estimadas · Relevo: Copernicus DEM 30 m · Exagero: terreno 2×, prédios 1,4×</div>
+<div id="load">Carregando modelo… <span id="pct"></span></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script>
+{
+const EXT = 2.0, EXB = 1.4, BASE = -22;
+const stage = document.getElementById('stage'), pct = document.getElementById('pct');
+
+async function getJSON(url){
+  const r = await fetch(url); const total = +r.headers.get('Content-Length') || 0;
+  const rd = r.body.getReader(); let got = 0, chunks = [];
+  for(;;){ const {done, value} = await rd.read(); if(done) break; chunks.push(value); got += value.length;
+    pct.textContent = total ? Math.round(got/total*100)+'%' : Math.round(got/1024)+' KB'; }
+  const all = new Uint8Array(got); let o = 0; for(const c of chunks){ all.set(c, o); o += c.length; }
+  return JSON.parse(new TextDecoder().decode(all));
+}
+
+(async () => {
+  const [D, texBlob] = await Promise.all([getJSON('data.json'), fetch('tex.jpg').then(r => r.blob())]);
+  const W = D.W, H = D.H, nx = D.nx, ny = D.ny;
+
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xe9edf0, 2600, 5200);
+  const camera = new THREE.PerspectiveCamera(38, 1, 5, 12000);
+
+  const tex = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(texBlob));
+  tex.encoding = THREE.sRGBEncoding; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+  const G = new THREE.Group(); G.rotation.x = -Math.PI/2; scene.add(G);   // z para cima, y = norte
+
+  // terreno
+  const tg = new THREE.PlaneGeometry(W, H, nx-1, ny-1), tp = tg.attributes.position;
+  for(let j = 0; j < ny; j++) for(let i = 0; i < nx; i++) tp.setZ(j*nx+i, D.z[j*nx+i]*EXT);
+  tg.computeVertexNormals();
+  const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({map:tex, roughness:.95}));
+  terrain.receiveShadow = true; G.add(terrain);
+
+  // paredes do bloco (efeito maquete)
+  const sv = [], si = [];
+  const edge = (pts) => { const s = sv.length/3;
+    pts.forEach(([x,y,z]) => { sv.push(x,y,z, x,y,BASE); });
+    for(let k = 0; k < pts.length-1; k++){ const a = s+2*k; si.push(a,a+1,a+2, a+1,a+3,a+2); } };
+  const zAt = (i,j) => D.z[j*nx+i]*EXT, X = i => -W/2 + i*W/(nx-1), Y = j => H/2 - j*H/(ny-1);
+  edge([...Array(nx)].map((_,i) => [X(i), Y(ny-1), zAt(i,ny-1)]));
+  edge([...Array(ny)].map((_,j) => [X(nx-1), Y(ny-1-j), zAt(nx-1,ny-1-j)]));
+  edge([...Array(nx)].map((_,i) => [X(nx-1-i), Y(0), zAt(nx-1-i,0)]));
+  edge([...Array(ny)].map((_,j) => [X(0), Y(j), zAt(0,j)]));
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sv,3)); sg.setIndex(si); sg.computeVertexNormals();
+  G.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({color:0xc9a06c, roughness:1, side:THREE.DoubleSide})));
+  const bot = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({color:0x8a5a33}));
+  bot.position.z = BASE; bot.rotation.x = Math.PI; G.add(bot);
+
+  // prédios extrudados
+  const caps = [], sides = [], sidesC = [];
+  const slice = (g, st, n) => { const o = new THREE.BufferGeometry();
+    for(const k of ['position','normal','uv']){ const a = g.attributes[k]; o.setAttribute(k, new THREE.BufferAttribute(a.array.slice(st*a.itemSize, (st+n)*a.itemSize), a.itemSize)); }
+    return o; };
+  for(const b of D.b){
+    const sh = new THREE.Shape(b.r.map(([x,y]) => new THREE.Vector2(x - W/2, y - H/2)));
+    if(b.o) for(const h of b.o) sh.holes.push(new THREE.Path(h.map(([x,y]) => new THREE.Vector2(x - W/2, y - H/2))));
+    const g = new THREE.ExtrudeGeometry(sh, {depth: b.h*EXB + 1, bevelEnabled:false});
+    g.translate(0, 0, b.z*EXT - 1);
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for(let k = 0; k < p.count; k++) uv.setXY(k, (p.getX(k) + W/2)/W, (p.getY(k) + H/2)/H);
+    const [gc, gs] = g.groups;
+    caps.push(slice(g, gc.start, gc.count)); (b.c ? sidesC : sides).push(slice(g, gs.start, gs.count));
+    g.dispose();
+  }
+  const roofM = new THREE.MeshStandardMaterial({map:tex, roughness:.85, side:THREE.DoubleSide});
+  const wallM = new THREE.MeshStandardMaterial({color:0xd8d2c8, roughness:.9, side:THREE.DoubleSide});
+  const wallC = new THREE.MeshStandardMaterial({color:0xf0c49a, roughness:.85, side:THREE.DoubleSide});
+  for(const [arr, mat] of [[caps, roofM], [sides, wallM], [sidesC, wallC]]){
+    if(!arr.length) continue;
+    const m = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(arr, false), mat);
+    m.castShadow = true; m.receiveShadow = true; G.add(m);
+    arr.forEach(g => g.dispose());
+  }
+
+  // luz
+  scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x8a7055, .75));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 1.15);
+  sun.position.set(-900, 1100, -500); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, {left:-900, right:900, top:900, bottom:-900, near:100, far:4000});
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+  scene.add(sun);
+
+  // câmera e controles
+  const ctl = new THREE.OrbitControls(camera, renderer.domElement);
+  ctl.enableDamping = true; ctl.dampingFactor = .08; ctl.maxPolarAngle = Math.PI*0.47;
+  ctl.minDistance = 120; ctl.maxDistance = 3200; ctl.target.set(0, 40, 0);
+  const home = () => { const k = Math.max(1, 1.35 / camera.aspect); camera.position.set(1050*k, 900*k, 1150*k); ctl.target.set(0, 40, 0); ctl.update(); };
+  home();
+
+  // rótulos
+  const labBox = document.getElementById('labels');
+  const labs = D.l.map((l, k) => {
+    const el = document.createElement('div'); el.className = 'lab' + (k === 3 ? ' dk' : '');
+    const b = document.createElement('b'); b.textContent = l.n;
+    if(l.s){ const s = document.createElement('small'); s.textContent = l.s; b.appendChild(s); }
+    el.append(b, document.createElement('i')); labBox.appendChild(el);
+    const v = new THREE.Vector3(l.x - W/2, l.y - H/2, l.z*EXT + 22);
+    return {el, v};
+  });
+  let showLab = true;
+  const tmp = new THREE.Vector3();
+  const placeLabels = () => {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    for(const {el, v} of labs){
+      tmp.copy(v).applyMatrix4(G.matrixWorld).project(camera);
+      const vis = showLab && tmp.z < 1 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1;
+      el.style.display = vis ? 'flex' : 'none';
+      if(vis){ el.style.left = ((tmp.x+1)/2*w)+'px'; el.style.top = ((1-tmp.y)/2*h)+'px'; }
+    }
+  };
+
+  const nsvg = document.getElementById('nsvg');
+  const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); };
+  new ResizeObserver(resize).observe(stage); resize(); home();
+
+  let spin = false;
+  const loop = () => {
+    ctl.autoRotate = spin; ctl.autoRotateSpeed = 0.6; ctl.update();
+    renderer.render(scene, camera); placeLabels();
+    const az = Math.atan2(camera.position.x - ctl.target.x, camera.position.z - ctl.target.z);
+    nsvg.style.transform = `rotate(${az*180/Math.PI}deg)`;
+    requestAnimationFrame(loop);
+  };
+  document.getElementById('load').remove(); loop();
+
+  const setP = (b, v) => b.setAttribute('aria-pressed', v);
+  document.getElementById('bReset').onclick = home;
+  document.getElementById('bTop').onclick = () => { camera.position.set(0.1, 2300, 0.1); ctl.target.set(0, 40, 0); ctl.update(); };
+  const bL = document.getElementById('bLab'); bL.onclick = () => { showLab = !showLab; setP(bL, showLab); };
+  const bS = document.getElementById('bSpin'); bS.onclick = () => { spin = !spin; setP(bS, spin); };
+  const hint = document.getElementById('hint');
+  renderer.domElement.addEventListener('pointerdown', () => { hint.style.opacity = 0; }, {once:true});
+})().catch(e => { document.getElementById('load').textContent = 'Não foi possível carregar o modelo: ' + e.message; });
+}
+</script>
+</body>
+</html>
